@@ -186,8 +186,16 @@ export class JudiceService {
             },
           },
           isActive: {
-            selector: "div.calendar",
-            value: (el) => $(el).hasClass("green"),
+            selector: "div.details > strong",
+            value: (el) => {
+              const normalized = $(el)
+              .text()
+              .normalize("NFKD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLowerCase()
+
+              return !normalized.includes("cancelad")
+            },
           },
           date: {
             selector: "div.calendar",
@@ -225,14 +233,15 @@ export class JudiceService {
               const normalized = $(el)
                 .text()
                 .normalize("NFKD")
-                // biome-ignore lint/suspicious/noMisleadingCharacterClass: <explanation>
                 .replace(/[\u0300-\u036f]/g, "")
                 .toLowerCase()
 
-              if (normalized.includes("audiencia")) {
-                return normalized.replace("audiencia", "").replace("de", "").trim()
-              }
-              return null
+              if (!normalized.includes("audiencia")) return null
+
+              const stripped = normalized.replace("audiencia", "").replace("de", "").trim()
+              const validVariants = ["instrucao", "inicial", "una", "conciliacao", "outro"]
+
+              return validVariants.includes(stripped) ? stripped : "outro"
             },
           },
           lastModification: {
