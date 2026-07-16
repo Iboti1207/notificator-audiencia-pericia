@@ -95,14 +95,12 @@ const publicationSearchSchema = z.object({
   completeArrayAppPublication: completeArrayAppPublicationSchema,
 })
 
+// Judice muda os rótulos da barra de informações com frequência; exigimos
+// apenas os campos que de fato usamos (cnj + participante/parte adversa).
+// Assim, uma renomeação de rótulo no Judice não zera mais todos os processos.
 const lawsuitInfoSchema = z.object({
-  processo: z.string(),
   cnj: z.string(),
-  fase: z.string(),
-  área: z.string(),
-  "tipo de ação": z.string(),
-  cidade: z.string(),
-  partes: z.string(),
+  participante: z.string(),
 })
 
 const judiceMethodAjaxGetProcessInfoBarSchema = z.object({
@@ -298,21 +296,26 @@ export class JudiceService {
           const sibling = $(element).get(0)?.nextSibling
           if (!sibling) return
 
-          let value = $(sibling).text().trim()
-          // cnj has a '-' in it, so we don't split it
-          if (key !== "processo" && key !== "cnj") {
-            value = value.split("-").at(0)?.trim() || value
-          }
+          // O nó de texto logo após o rótulo contém o valor e, no caso de
+          // "participante", termina no primeiro <br> — então quando há mais de
+          // uma parte adversa isto já entrega a primeira cadastrada.
+          const value = $(sibling).text().trim()
 
           if (key) {
             result[key] = value
           }
         })
 
-      const { cnj, partes } = lawsuitInfoSchema.parse(result)
+      const { cnj, participante } = lawsuitInfoSchema.parse(result)
+
+      // "participante" vem como "NOME (RECLAMADO)(CNPJ)"; removemos os
+      // parênteses finais (papel/CNPJ) para manter só o nome da parte.
+      const adverseParty = participante
+        .replace(/(\s*\([^()]*\))+\s*$/, "")
+        .trim()
 
       return {
-        adverseParty: partes,
+        adverseParty,
         clientId,
         cnj,
       }
